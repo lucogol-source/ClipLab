@@ -17,11 +17,11 @@ function promotionNote(c) {
 function bindDownloads(p) {
   const selected=downloadSelection.get(p.id) || new Set();
   downloadSelection.set(p.id,selected);
-  const ready=p.clips.filter(c=>currentExport(c) && !clipBusy(c));
+  const ready=p.clips.filter(c=>!clipBusy(c));
   for (const id of selected) if (!ready.some(c=>c.id===id)) selected.delete(id);
   const bar=document.createElement('section');
   bar.className='download-bar';
-  bar.innerHTML=`<label><input type="checkbox" id="download-all">Seleziona le clip esportate</label><button class="btn" id="download-selected">Scarica selezionati · ZIP</button><span id="download-count" class="muted"></span>`;
+  bar.innerHTML=`<label><input type="checkbox" id="download-all">Seleziona tutte le clip</label><button class="btn" id="download-selected">Esporta e scarica selezionate · ZIP</button><span id="download-count" class="muted"></span>`;
   const grid=$('.clips-grid');
   if (!grid) return;
   grid.before(bar);
@@ -44,6 +44,7 @@ function bindDownloads(p) {
   $('#download-selected').onclick=async e=>{
     const button=e.currentTarget;
     button.disabled=true;
+    button.textContent="Esportazione delle clip in corso…";
     try {
       const ids=p.clips.filter(c=>selected.has(c.id)).map(c=>c.id);
       await post('/projects/'+p.id+'/download/check',{clip_ids:ids});
@@ -53,7 +54,7 @@ function bindDownloads(p) {
       document.body.append(a);a.click();a.remove();
       toast('Preparazione dello ZIP. Il browser avvierà il download.');
     } catch(error) {toast(error.message,true);}
-    finally {update();}
+    finally {button.textContent="Esporta e scarica selezionate · ZIP";update();}
   };
   update();
 }

@@ -498,8 +498,7 @@ class BundleBody(BaseModel):
 
 @app.post("/api/projects/{pid}/download/check")
 def check_download(pid: str, body: BundleBody):
-    with BUSY_LOCK:
-        bundles.validate(pid, body.clip_ids)
+    bundles.prepare(pid, body.clip_ids)
     return {"ready": True}
 
 

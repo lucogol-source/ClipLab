@@ -192,3 +192,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             display=" ".join(("{\\1c&H"+bgr+"&}"+clean(w["word"])+"{\\1c&HFFFFFF&}" if w["start"] <= at < w["end"] else clean(w["word"])) for w in words)
             events.append(f"Dialogue: 0,{timestamp(left-start,True)},{timestamp(right-start,True)},Default,,0,0,0,,{display}")
     return "\n".join(srt), header+"\n".join(events)
+
+
+def with_title(ass, title, duration, width, height, captions_enabled=True):
+    """Reserve a separate top band and burn Unicode text through libass."""
+    size = round(min(width * .045, height * .055))
+    band = round(max(height * .16, size * 4))
+    text = re.sub(r"[{}\\\r\n]", "", title).strip()
+    # Explicit wrapping also handles long unbroken words without clipping.
+    import textwrap
+    lines = textwrap.wrap(text, max(10, int(width * .88 / (size * .62))))
+    while len(lines) > 3 and size > 10:
+        size -= 1
+        lines = textwrap.wrap(text, max(10, int(width * .88 / (size * .62))))
+    if not captions_enabled:
+        ass = ass.split("Dialogue:")[0]
+    style = f"Style: Title,Arial,{size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,1,0,8,20,20,{max(4, round((band-len(lines)*size*1.2)/2))},1\n"
+    ass = ass.replace("[Events]", style + "\n[Events]")
+    return ass + f"\nDialogue: 1,0:00:00.00,{timestamp(duration,True)},Title,,0,0,0,," + r"\N".join(lines) + "\n", band

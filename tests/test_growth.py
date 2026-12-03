@@ -70,6 +70,30 @@ class BulkDownloadTests(ProjectFixture):
         engine.update_clip(self.pid,self.cid,title="Titolo #1",description="Descrizione",hashtags=["#Shorts"],
                            edit_revision=0,exports=[{"file":self.filename,"id":"export","settings":{"start":0,"end":20}}])
 
+    def test_prepare_exports_missing_and_stale_and_releases_all_locks(self):
+        engine.update_clip(self.pid,self.cid,exports=[],edit={"quality":720,"layout":"crop"})
+        with patch.object(engine,"render") as render:
+            bundles.prepare(self.pid,[self.cid])
+            args=render.call_args.args
+            self.assertEqual(args[:2],(self.pid,self.cid))
+            self.assertEqual(args[2]["quality"],720)
+            self.assertEqual(args[2]["title"],"Titolo #1")
+        self.assertNotIn((self.pid,self.cid),engine.BUSY)
+        with patch.object(engine,"render",side_effect=RuntimeError("failure")):
+            with self.assertRaises(ValueError):bundles.prepare(self.pid,[self.cid])
+        self.assertNotIn((self.pid,self.cid),engine.BUSY)
+
+    def test_title_band_unicode_and_no_captions(self):
+        import captions
+        _,ass=captions.render([{"start":0,"end":1,"text":"SUBTITLE"}],0,2,720,1280)
+        result,band=captions.with_title(ass,"È incredibile {\\pos(0,0)} " + "X"*80,2,720,1280,False)
+        self.assertIn("È incredibile",result)
+        self.assertNotIn("SUBTITLE",result)
+        self.assertIn("Style: Title",result)
+        self.assertIn(r"\N",result)
+        self.assertNotIn(r"\pos",result)
+        self.assertGreater(band,150)
+
     def test_zip_contains_selected_video_and_metadata_and_releases_lock(self):
         with bundles.create(self.pid,[self.cid]) as file:
             with zipfile.ZipFile(file) as archive:

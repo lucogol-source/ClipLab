@@ -282,3 +282,11 @@ uv: https://docs.astral.sh/uv/
 Node.js: https://nodejs.org/
 Runtime JavaScript per YouTube: https://github.com/yt-dlp/yt-dlp/wiki/EJS
 
+
+DOWNLOAD MASSIVO E TITOLO NEL VIDEO
+Nel progetto scegli «Seleziona tutte le clip» oppure le singole caselle, poi
+«Esporta e scarica selezionate · ZIP». ClipLab genera anche gli MP4 mancanti
+o non aggiornati usando le modifiche salvate e scarica un solo archivio.
+Lascia aperta la pagina durante la preparazione. In caso di errore riprova:
+le clip già completate vengono riutilizzate. Il titolo appare nella fascia
+superiore del video, anche se disattivi i sottotitoli.

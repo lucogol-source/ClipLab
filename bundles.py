@@ -8,7 +8,7 @@ import engine
 import promotion
 
 
-def validate(pid, clip_ids):
+def validate(pid, clip_ids, prepare=False):
     if not clip_ids or len(clip_ids) > 500 or len(set(clip_ids)) != len(clip_ids):
         raise ValueError("Seleziona da 1 a 500 clip distinte.")
     project = engine.read_project(pid)
@@ -22,6 +22,9 @@ def validate(pid, clip_ids):
             raise ValueError("Clip non trovata.")
         if (pid, cid) in engine.BUSY or clip["status"] in ("queued", "rendering", "uploading", "tracking", "transcribing"):
             raise engine.ClipBusy("Una clip selezionata è occupata. Attendi e riprova.")
+        if prepare:
+            selected.append((clip, None))
+            continue
         if not clip["exports"]:
             raise ValueError("Esporta prima tutte le clip selezionate.")
         export = clip["exports"][-1]
@@ -76,3 +79,38 @@ def create(pid, clip_ids):
     finally:
         for cid in claimed:
             engine.release_clip(pid, cid)
+
+
+def prepare(pid, clip_ids):
+    """Export every selected clip using its saved edit before downloading."""
+    claimed = []
+    try:
+        with engine.BUSY_LOCK:
+            selected = validate(pid, clip_ids, prepare=True)
+            for cid in clip_ids:
+                engine.claim_clip(pid, cid)
+                claimed.append(cid)
+        errors = []
+        project = engine.read_project(pid)
+        for clip, _ in selected:
+            latest = clip["exports"][-1] if clip["exports"] else None
+            current = (latest and latest.get("edit_revision",0) == clip.get("edit_revision",0)
+                       and latest.get("settings",{}).get("title_band")
+                       and re.fullmatch(r"clip-[a-f0-9]{12}\.mp4", latest.get("file",""))
+                       and (engine.project_dir(pid)/latest["file"]).is_file()
+                       and not (engine.project_dir(pid)/latest["file"]).is_symlink())
+            if current:
+                continue
+            settings = {"format":project.get("options",{}).get("format","9:16"),
+                        "captions":project.get("options",{}).get("captions","karaoke"),
+                        **(latest.get("settings",{}) if latest else {}), **clip.get("edit",{}),
+                        "start":clip["start"], "end":clip["end"], "title":clip["title"]}
+            try:
+                engine.render(pid,clip["id"],settings)
+            except Exception:
+                errors.append(clip["title"])
+        if errors:
+            raise ValueError("Esportazione non riuscita per: " + ", ".join(errors) + ". Riprova il download per completare le clip mancanti.")
+    finally:
+        for cid in claimed:
+            engine.release_clip(pid,cid)

@@ -1,11 +1,12 @@
 # Registro dei rilasci
 
-## V2.4.0 — 24 novembre 2026
+## V2.4.0 — candidato aggiornato il 3 dicembre 2026
 
 - Titoli enfatici generati localmente per le nuove clip e pulsante di rigenerazione nell’editor.
 - Descrizioni con hashtag del contenuto e temi pertinenti letti dal feed pubblico Google Trends Italia. Fonte e data del controllo sono visibili. La modalità offline conserva gli hashtag del contenuto.
 - Hashtag applicati alle pubblicazioni YouTube, automatiche e programmate, e alle didascalie TikTok. La coda conserva i metadati approvati.
-- Selezione multipla delle esportazioni e download ZIP con MP4, SRT disponibili, descrizioni e metadati. Verificati esportazioni obsolete, blocchi concorrenti e nomi di file.
+- Titolo impresso in una fascia dedicata sopra il video, anche senza sottotitoli, con anteprima nell’editor.
+- Esportazione automatica delle clip selezionate mancanti o modificate, seguita dal download ZIP con MP4, SRT disponibili, descrizioni e metadati. Verificati esportazioni obsolete, blocchi concorrenti e nomi di file.
 - Include l’adattamento predefinito con sfondo sfocato proposto nella PR #4.
 - Backup autentico della precedente versione ufficiale V2.3.0. Questa revisione comprende le modifiche descritte di seguito.
 
