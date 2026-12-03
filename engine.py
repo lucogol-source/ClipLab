@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import av
+import promotion
 import imageio_ffmpeg
 from platform_support import ffmpeg_tool, is_windows, process_options
 
@@ -379,6 +380,10 @@ def analyze(pid: str, url=None):
                       "score": None, "text": "", "status": "suggested", "exports": [],
                       "reason": "Clip iniziale da modificare manualmente: nessun parlato riconosciuto."}]
             notice = "Non è stato riconosciuto parlato. Puoi tagliare il video manualmente; non ci sono sottotitoli."
+        p["segments"] = segments
+        snapshot = promotion.trends()
+        for index, clip in enumerate(clips):
+            clip.update(promotion.generate(p, clip, snapshot, index))
         update(pid, status="ready", stage="Clip pronte", progress=100, segments=segments, language=language, clips=clips, notice=notice)
         if p["options"].get("auto_publish"):
             update(pid, status="processing", stage="Esportazione e caricamento automatico", progress=100)
@@ -390,7 +395,7 @@ def analyze(pid: str, url=None):
                     render(pid, clip["id"], {"start": clip["start"], "end": clip["end"], "title": clip["title"],
                                        "format": p["options"]["format"], "captions": p["options"]["captions"], "crop": 50})
                     upload_clip(pid, clip["id"], p["options"]["channel_id"], p["options"]["privacy"],
-                            p["options"].get("made_for_kids", False), clip["title"], "#Shorts")
+                            p["options"].get("made_for_kids", False), clip["title"], promotion.description(clip.get("description", ""), clip.get("hashtags", [])))
                 except Cancelled:
                     raise
                 except Exception as error:
@@ -514,6 +519,7 @@ def retranscribe_clip(pid, cid, model_size="small", glossary=""):
 
 
 def render(pid, cid, settings):
+    settings = {"layout": "blur", **settings}
     import captions
     p = read_project(pid)
     clip = next(c for c in p["clips"] if c["id"] == cid)
@@ -531,6 +537,8 @@ def render(pid, cid, settings):
     output = folder / f"clip-{eid}.mp4"
     cues=captions.track(p,clip,start,end,settings.get("caption_words",5))
     srt, ass = captions.render(cues,start,end,width,height,style,settings.get("font_scale",1),settings.get("caption_bottom",22),settings.get("caption_color","#d3ff5f"))
+    ass, band = captions.with_title(ass, settings.get("title", clip["title"]), end-start, width, height, style != "none")
+    settings = {**settings, "title_band": band}
     (folder / f"clip-{eid}.srt").write_text(srt, encoding='utf-8')
     (folder / f"clip-{eid}.ass").write_text(ass, encoding='utf-8')
     zoom=settings.get("zoom",1)
@@ -540,7 +548,7 @@ def render(pid, cid, settings):
         vf += f",ass=clip-{eid}.ass"
     update_clip(pid, cid, status="rendering", render_progress=0, error=None)
     try:
-        if settings.get("keyframes") or settings.get("layout","crop")!="crop":
+        if settings.get("title_band") or settings.get("keyframes") or settings.get("layout","crop")!="crop":
             last_progress=[-1]
             progress_file=folder/f"progress-{eid}.txt"
             def progress():
@@ -551,7 +559,7 @@ def render(pid, cid, settings):
                     update_clip(pid,cid,render_progress=value)
             config_file=folder/f"render-{eid}.json"
             config_file.write_text(json.dumps({"source":str(folder/p["source_file"]),"output":str(output),"start":start,"end":end,"width":width,"height":height,
-                "settings":settings,"ffmpeg":FFMPEG,"ass_path":str(folder/f"clip-{eid}.ass") if style!="none" and srt else None,"progress_file":str(progress_file)}), encoding='utf-8')
+                "settings":settings,"ffmpeg":FFMPEG,"ass_path":str(folder/f"clip-{eid}.ass"),"progress_file":str(progress_file)}), encoding='utf-8')
             try:run([sys.executable,ROOT/"framing.py","render",config_file],pid,folder,on_poll=progress)
             finally:
                 config_file.unlink(missing_ok=True)
